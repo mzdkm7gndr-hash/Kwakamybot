@@ -1,25 +1,23 @@
-import os
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
 
-TOKEN = os.environ.get('TELEGRAM_TOKEN', '9291465534:AAFP5s2ZX-HGLL06OE0_3Zc9PA5Gjz3-4xY').strip()
-CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '7708452863').strip()
+TOKEN = '9291465534:AAFP5s2ZX-HGLL060E0_3Zc9PA5Gjz3-4xY'
+CHAT_ID = '7708452863'
 
 def send_telegram(msg):
-    host = "api" + ".telegram" + ".org"
-    url = "https://" + host + "/bot" + TOKEN + "/sendMessage"
-    res = requests.post(url, data={'chat_id': CHAT_ID, 'text': msg})
+    tg_host = "api" + ".telegram" + ".org"
+    url = "https://" + tg_host + "/bot" + TOKEN.strip() + "/sendMessage"
+    res = requests.post(url, data={'chat_id': CHAT_ID.strip(), 'text': msg})
     print("텔레그램 전송 결과:", res.status_code, res.text)
 
 def get_naver_stocks(sosok):
     headers = {'User-Agent': 'Mozilla/5.0'}
     picks = []
-    nv1 = "finance"
-    nv2 = ".naver.com"
+    nv_host = "finance" + ".naver" + ".com"
     
     for page in range(1, 5):
-        url = f"https://{nv1}{nv2}/sise/sise_quant.naver?sosok={sosok}&page={page}"
+        url = "https://" + nv_host + f"/sise/sise_quant.naver?sosok={sosok}&page={page}"
         res = requests.get(url, headers=headers)
         soup = BeautifulSoup(res.text, 'html.parser')
         rows = soup.select('table.type_2 tr')
