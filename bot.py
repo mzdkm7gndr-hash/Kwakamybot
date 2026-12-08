@@ -7,9 +7,8 @@ TOKEN = os.environ.get('TELEGRAM_TOKEN', '9291465534:AAFP5s2ZX-HGLL06OE0_3Zc9PA5
 CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '7708452863').strip()
 
 def send_telegram(msg):
-    tg1 = "api.telegram"
-    tg2 = ".org"
-    url = f"https://{tg1}{tg2}/bot{TOKEN}/sendMessage"
+    host = "api" + ".telegram" + ".org"
+    url = "https://" + host + "/bot" + TOKEN + "/sendMessage"
     res = requests.post(url, data={'chat_id': CHAT_ID, 'text': msg})
     print("텔레그램 전송 결과:", res.status_code, res.text)
 
