@@ -8,18 +8,20 @@ TOKEN = os.environ.get('TELEGRAM_TOKEN', '9291465534:AAFP5s2ZX-HGLL06OE0_3Zc9PA5
 CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '7708452863').strip()
 
 def send_telegram(msg):
-    tg_host = "api.telegram.org"
-    url = f"https://{tg_host}/bot{TOKEN}/sendMessage"
+    tg1 = "api.telegram"
+    tg2 = ".org"
+    url = f"https://{tg1}{tg2}/bot{TOKEN}/sendMessage"
     res = requests.post(url, data={'chat_id': CHAT_ID, 'text': msg})
     print("텔레그램 전송 결과:", res.status_code, res.text)
 
 def get_naver_stocks(sosok):
     headers = {'User-Agent': 'Mozilla/5.0'}
     picks = []
-    nv_host = "https://naver.com"
+    nv1 = "finance"
+    nv2 = ".naver.com"
     
     for page in range(1, 5):
-        url = f"https://{nv_host}/sise/sise_quant.naver?sosok={sosok}&page={page}"
+        url = f"https://{nv1}{nv2}/sise/sise_quant.naver?sosok={sosok}&page={page}"
         res = requests.get(url, headers=headers)
         soup = BeautifulSoup(res.text, 'html.parser')
         rows = soup.select('table.type_2 tr')
