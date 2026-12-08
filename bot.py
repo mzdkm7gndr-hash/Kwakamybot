@@ -2,7 +2,7 @@ import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
 
-TOKEN = '9291465534:AAFP5s2ZX-HGLL060EO_3Zc9PA5Gjz3-4xY'
+TOKEN = '9291465534:AAFP5s2ZX-HGLL06OE0_3Zc9PA5Gjz3-4xY'
 CHAT_ID = '7708452863'
 
 def send_telegram(msg):
