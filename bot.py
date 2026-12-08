@@ -3,7 +3,8 @@ import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
 
-TOKEN = os.environ.get('TELEGRAM_TOKEN', '9291465534:AAFP5s2ZX-HGLL06OE0_3Zc9PA5Gjz3-4xY').strip()
+TOKEN = os.environ.get('TELEGRAM_TOKEN', '9291465534:AAFP5s2ZX-HGLL06OE0_3Zc9PA5Gjz3-4xY
+').strip()
 CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '7708452863').strip()
 
 def send_telegram(msg):
