@@ -32,7 +32,7 @@ def save_db(db):
 def get_recommend_stocks():
     headers = {'User-Agent': 'Mozilla/5.0'}
     picks = []
-    for sosok in:
+    for sosok in range(2):
         for page in range(1, 5):
             url = f"https://{NV_HOST}/sise/sise_quant.naver?sosok={sosok}&page={page}"
             soup = BeautifulSoup(requests.get(url, headers=headers).text, 'html.parser')
