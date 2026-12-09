@@ -2,6 +2,7 @@ import os
 import json
 import requests
 from bs4 import BeautifulSoup
+from datetime import datetime
 
 TOKEN = '9291465534:AAFP5s2ZX-HGLL06OE0_3Zc9PA5Gjz3-4xY'
 CHAT_ID = '7708452863'
@@ -14,7 +15,8 @@ GOOD_WORDS = ['수주', '계약', '흑자', '특허', '임상', '인수', '합�
 BAD_WORDS = ['유상증자', '전환사채', '적자', '횡령', '배임', '거래정지', '관리종목', '감사의견', '해지', '급락', '하한가', '불성실', '압수수색', '상장폐지']
 
 def send_telegram(msg):
-    requests.post(f"{TG_URL}/sendMessage", data={'chat_id': CHAT_ID.strip(), 'text': msg})
+    res = requests.post(f"{TG_URL}/sendMessage", data={'chat_id': CHAT_ID.strip(), 'text': msg})
+    print("텔레그램 전송 결과:", res.status_code, res.text)
 
 def load_db():
     if os.path.exists(DB_FILE):
@@ -26,10 +28,40 @@ def save_db(db):
     with open(DB_FILE, "w", encoding="utf-8") as f:
         json.dump(db, f, ensure_ascii=False, indent=2)
 
+# [기능 1] 원래 있던 1~2천원대 낙폭과대 자동 추천 기능
+def get_recommend_stocks():
+    headers = {'User-Agent': 'Mozilla/5.0'}
+    picks = []
+    for sosok in:
+        for page in range(1, 5):
+            url = f"https://{NV_HOST}/sise/sise_quant.naver?sosok={sosok}&page={page}"
+            soup = BeautifulSoup(requests.get(url, headers=headers).text, 'html.parser')
+            for row in soup.select('table.type_2 tr'):
+                cols = row.select('td')
+                if len(cols) < 10 or not cols[1].select_one('a'):
+                    continue
+                name = cols[1].select_one('a').text.strip()
+                code = cols[1].select_one('a')['href'].split('code=')[-1]
+                try:
+                    price = int(cols[2].text.replace(',', '').strip())
+                    rate = float(cols[4].text.replace('%', '').replace('+', '').strip())
+                    vol = int(cols[5].text.replace(',', '').strip())
+                except:
+                    continue
+                if 1000 <= price <= 2000 and vol >= 50000 and -12.0 <= rate <= -2.5:
+                    picks.append(
+                        f"📌 {name} ({code})\n"
+                        f"• 현재가: {price:,}원 (전일대비 {rate:+.2f}%)\n"
+                        f"• 참고 익절(+8%): {int(price*1.08):,}원 / 손절(-5%): {int(price*0.95):,}원"
+                    )
+    today = datetime.now().strftime('%Y-%m-%d')
+    if picks:
+        return f"📊 [{today}] 1~2천원대 낙폭과대 추천\n\n" + "\n\n".join(picks[:6])
+    return f"📊 [{today}] 오늘은 조건(-2.5%~-12% 눌림목)에 맞는 1~2천원대 종목이 없습니다."
+
+# [기능 2] 보유 종목 뉴스 + 차트 분석 기능
 def analyze_stock(code):
     headers = {'User-Agent': 'Mozilla/5.0'}
-    
-    # 1. 종목명 및 메인 페이지 최신 뉴스 헤드라인 수집
     main_url = f"https://{NV_HOST}/item/main.naver?code={code}"
     main_soup = BeautifulSoup(requests.get(main_url, headers=headers).text, 'html.parser')
     name_tag = main_soup.select_one('div.wrap_company h2 a')
@@ -44,7 +76,6 @@ def analyze_stock(code):
             news_titles.append(title.strip())
     news_titles = list(dict.fromkeys(news_titles))[:5]
 
-    # 2. 최근 일별 시세(시가/고가/저가/종가/거래량) 수집
     day_url = f"https://{NV_HOST}/item/sise_day.naver?code={code}&page=1"
     day_soup = BeautifulSoup(requests.get(day_url, headers=headers).text, 'html.parser')
     days = []
@@ -97,7 +128,6 @@ def judge_stock(info, data):
     good_news = []
     bad_news = []
 
-    # 뉴스 호재/악재 판별
     for title in data['news']:
         if any(w in title for w in BAD_WORDS):
             bad_news.append(title)
@@ -105,28 +135,24 @@ def judge_stock(info, data):
             good_news.append(title)
 
     if bad_news:
-        sell_reasons.append(f"악재성 뉴스 포착: '{bad_news[0]}'")
-
-    # 차트 매도 신호 판별
+        sell_reasons.append(f"악재 뉴스 포착: '{bad_news[0]}'")
     if max_price > buy_price * 1.03 and drop_from_peak <= -3.5:
-        sell_reasons.append(f"고점({max_price:,}원) 찍고 {drop_from_peak:.1f}% 꺾이며 탄력 둔화")
-
+        sell_reasons.append(f"고점({max_price:,}원) 찍고 {drop_from_peak:.1f}% 꺾임")
     if today_high > data['open'] * 1.03 and drop_from_today_high <= -3.0:
-        sell_reasons.append(f"장중 고점({today_high:,}원) 대비 매물 출회(윗꼬리 하락)")
-
+        sell_reasons.append(f"장중 고점({today_high:,}원) 대비 윗꼬리 하락")
     if now_price < ma5 * 0.985 and profit_rate < 0:
-        sell_reasons.append(f"단기 생명선(5일 평균 {int(ma5):,}원) 이탈")
-
+        sell_reasons.append(f"5일 이동평균선({int(ma5):,}원) 이탈")
     if data['prev_avg_vol'] > 0 and data['vol'] >= data['prev_avg_vol'] * 2.5 and now_price < data['open']:
-        sell_reasons.append("거래량 2.5배 급증하며 하락 전환 (단기 고점 징후)")
+        sell_reasons.append("거래량 2.5배 급증하며 하락 전환")
 
     return sell_reasons, good_news, profit_rate
 
 def handle_commands(db):
     res = requests.get(f"{TG_URL}/getUpdates").json()
     updates = res.get('result', [])
+    had_command = False
     if not updates:
-        return db
+        return db, had_command
 
     last_id = updates[-1]['update_id']
     requests.get(f"{TG_URL}/getUpdates?offset={last_id + 1}")
@@ -140,8 +166,8 @@ def handle_commands(db):
             continue
         cmd = parts[0].lower()
 
-        # /buy 089150 1280
         if cmd == '/buy' and len(parts) == 3:
+            had_command = True
             code, buy_price = parts[1], int(parts[2])
             data = analyze_stock(code)
             if data:
@@ -153,28 +179,27 @@ def handle_commands(db):
                 }
                 latest_news = f"\n• 최신 뉴스: {data['news'][0]}" if data['news'] else ""
                 send_telegram(
-                    f"✅ [감시 등록] {data['name']} ({code})\n"
-                    f"• 매수가: {buy_price:,}원 (현재 {data['price']:,}원){latest_news}\n"
-                    f"• 뉴스 호재·악재와 차트 흐름을 실시간으로 지켜볼게요!"
+                    f"✅ [감시 등록 완료] {data['name']} ({code})\n"
+                    f"• 매수가: {buy_price:,}원 (현재 {data['price']:,}원){latest_news}"
                 )
             else:
                 send_telegram(f"❌ 종목코드({code})를 찾을 수 없습니다.")
 
-        # /sell 089150
         elif cmd == '/sell' and len(parts) == 2:
+            had_command = True
             code = parts[1]
             if code in db:
                 name = db.pop(code)['name']
-                send_telegram(f"🗑️ [매도 완료] {name} ({code}) 감시 목록에서 삭제했습니다.")
+                send_telegram(f"🗑️ [매도 완료] {name} ({code}) 목록에서 삭제했습니다.")
             else:
                 send_telegram(f"⚠️ 목록에 없는 코드({code})입니다.")
 
-        # /list
         elif cmd == '/list':
+            had_command = True
             if not db:
                 send_telegram("📭 감시 중인 종목이 없습니다.\n등록 예시: /buy 089150 1280")
             else:
-                lines = ["🧠 [AI 뉴스 + 차트 종합 진단]\n"]
+                lines = ["🧠 [내 보유종목 뉴스 + 차트 진단]\n"]
                 for code, info in db.items():
                     data = analyze_stock(code)
                     if not data:
@@ -183,13 +208,17 @@ def handle_commands(db):
                     if sell_reasons:
                         status = f"🚨 매도 검토 ({sell_reasons[0]})"
                     elif good_news:
-                        status = f"🟢 확실한 보유 유지! (호재 뉴스: '{good_news[0]}')"
+                        status = f"🟢 확실한 보유 유지! (호재: '{good_news[0]}')"
                     else:
-                        status = "⏳ 추세 양호 (특이 악재 없음, 보유 관망)"
+                        status = "⏳ 추세 양호 (악재 없음, 보유 관망)"
                     lines.append(f"• {info['name']}({code}): {data['price']:,}원 ({rate:+.1f}%)\n  └ {status}")
                 send_telegram("\n".join(lines))
 
-    return db
+        elif cmd == '/recommend':
+            had_command = True
+            send_telegram(get_recommend_stocks())
+
+    return db, had_command
 
 def check_auto_alerts(db):
     for code, info in db.items():
@@ -211,8 +240,11 @@ def check_auto_alerts(db):
 
 def run():
     db = load_db()
-    db = handle_commands(db)
+    db, had_command = handle_commands(db)
     check_auto_alerts(db)
+    # 별도 명령어를 안 눌렀을 때는 원래처럼 추천 종목 브리핑 전송!
+    if not had_command:
+        send_telegram(get_recommend_stocks())
     save_db(db)
 
 if __name__ == "__main__":
